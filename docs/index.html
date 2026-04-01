@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Финансовая модель — дашборд сценариев</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --border: #dbe2ea;
+      --good: #0f9d58;
+      --bad: #d93025;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .topbar, .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .topbar {
+      padding: 20px;
+      margin-bottom: 18px;
+    }
+    .toprow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      justify-content: space-between;
+      align-items: end;
+    }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    .muted { color: var(--muted); }
+    .control label { display: block; font-size: 14px; margin-bottom: 6px; }
+    .control select {
+      min-width: 300px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 15px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin: 18px 0;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 999px;
+      padding: 10px 14px;
+      cursor: pointer;
+      color: var(--text);
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .section { display: none; }
+    .section.active { display: block; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .card { padding: 16px; }
+    .kpi-title { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .kpi-value { font-size: 26px; font-weight: 700; }
+    .pill {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      margin-top: 8px;
+      background: #eef2ff;
+      color: var(--accent);
+    }
+    .table-wrap {
+      overflow: auto;
+      max-height: 70vh;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 900px;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #edf2f7;
+      text-align: left;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #f8fafc;
+      z-index: 1;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 18px;
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 140px 1fr 100px;
+      gap: 10px;
+      align-items: center;
+      margin: 10px 0;
+    }
+    .bar-track {
+      height: 14px;
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #60a5fa, #2563eb);
+      border-radius: 999px;
+    }
+    .delta-pos { color: var(--good); font-weight: 700; }
+    .delta-neg { color: var(--bad); font-weight: 700; }
+    @media (max-width: 980px) {
+      .two-col { grid-template-columns: 1fr; }
+      .control select { min-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="toprow">
+        <div>
+          <h1>Финансовая модель — сценарный дашборд</h1>
+          <div class="muted" id="metaInfo"></div>
+        </div>
+        <div class="control">
+          <label for="scenarioSelect">Сценарий</label>
+          <select id="scenarioSelect"></select>
+        </div>
+      </div>
+      <p class="muted" id="scenarioDescription" style="margin: 14px 0 0;"></p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="summary">Сводка</button>
+      <button class="tab-btn" data-tab="countries">По странам</button>
+      <button class="tab-btn" data-tab="cashflow">Cash-flow</button>
+      <button class="tab-btn" data-tab="compare">Сравнение сценариев</button>
+    </div>
+
+    <section class="section active" id="summarySection">
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <div class="two-col">
+        <div class="card">
+          <h3 style="margin-top: 0;">EBITDA по странам</h3>
+          <div id="ebitdaBars"></div>
+        </div>
+        <div class="card">
+          <h3 style="margin-top: 0;">Что смотреть в этом сценарии</h3>
+          <ul id="insightList" style="margin: 0; padding-left: 18px; line-height: 1.6;"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="countriesSection">
+      <div class="card">
+        <h3 style="margin-top: 0;">Финмодель по странам</h3>
+        <div class="table-wrap"><table id="countryTable"></table></div>
+      </div>
+    </section>
+
+    <section class="section" id="cashflowSection">
+      <div class="card">
+        <h3 style="margin-top: 0;" id="cashflowTitle">Cash-flow на 60 дней</h3>
+        <p class="muted" id="cashflowNote" style="margin-top: -4px;"></p>
+        <div class="table-wrap"><table id="cashflowTable"></table></div>
+      </div>
+    </section>
+
+    <section class="section" id="compareSection">
+      <div class="card">
+        <h3 style="margin-top: 0;" id="comparisonTitle">Сравнение сценария с базой</h3>
+        <p class="muted" id="comparisonNote" style="margin-top: -4px;"></p>
+        <div class="table-wrap"><table id="comparisonTable"></table></div>
+      </div>
+    </section>
+  </div>
+
+  <script src="./dashboard_data.js"></script>
+  <script>
+    const data = window.FIN_DASHBOARD_DATA || { scenarios: {}, comparison: [] };
+    const scenarioSelect = document.getElementById('scenarioSelect');
+    const scenarioDescription = document.getElementById('scenarioDescription');
+    const metaInfo = document.getElementById('metaInfo');
+    const kpiGrid = document.getElementById('kpiGrid');
+    const ebitdaBars = document.getElementById('ebitdaBars');
+    const insightList = document.getElementById('insightList');
+    const cashflowTitle = document.getElementById('cashflowTitle');
+    const cashflowNote = document.getElementById('cashflowNote');
+    const comparisonTitle = document.getElementById('comparisonTitle');
+    const comparisonNote = document.getElementById('comparisonNote');
+
+    metaInfo.textContent = `Источник: Google Sheets • Обновлено: ${data.generated_at || '—'}`;
+
+    const scenarioEntries = Object.entries(data.scenarios || {});
+    scenarioEntries.forEach(([id, payload]) => {
+      const option = document.createElement('option');
+      option.value = id;
+      option.textContent = payload.name;
+      scenarioSelect.appendChild(option);
+    });
+
+    function fmt(value) {
+      if (typeof value === 'number') {
+        return value.toLocaleString('ru-RU', { maximumFractionDigits: 2 });
+      }
+      return value ?? '';
+    }
+
+    function renderTable(elementId, rows) {
+      const el = document.getElementById(elementId);
+      if (!rows || rows.length === 0) {
+        el.innerHTML = '<tr><td>Нет данных</td></tr>';
+        return;
+      }
+      const columns = Object.keys(rows[0]);
+      let html = '<thead><tr>' + columns.map(col => `<th>${col}</th>`).join('') + '</tr></thead><tbody>';
+      for (const row of rows) {
+        html += '<tr>' + columns.map(col => `<td>${fmt(row[col])}</td>`).join('') + '</tr>';
+      }
+      html += '</tbody>';
+      el.innerHTML = html;
+    }
+
+    function classifyDelta(value) {
+      if (typeof value !== 'number') return '';
+      if (value > 0) return 'delta-pos';
+      if (value < 0) return 'delta-neg';
+      return '';
+    }
+
+    function renderComparisonTableForScenario(scenarioId) {
+      const base = data.scenarios.base;
+      const current = data.scenarios[scenarioId];
+      comparisonTitle.textContent = `Сравнение сценария с базой: ${current.name}`;
+
+      if (scenarioId === 'base') {
+        comparisonNote.textContent = 'Сейчас выбран базовый сценарий, поэтому отклонения от базы равны нулю.';
+      } else {
+        comparisonNote.textContent = `Ниже показано, как сценарий «${current.name}» отличается от базового.`;
+      }
+
+      const metricNames = [
+        'Доход после неподтверждённых',
+        'Валовая прибыль',
+        'EBITDA',
+        'Валовая маржа, %',
+        'Маржа EBITDA, %',
+        'Минимальный необходимый резерв',
+        'Остаток на 60-й день'
+      ];
+
+      const rows = metricNames.map(metricName => {
+        const baseValue = base.kpis[metricName];
+        const currentValue = current.kpis[metricName];
+        const delta = typeof baseValue === 'number' && typeof currentValue === 'number'
+          ? +(currentValue - baseValue).toFixed(2)
+          : '—';
+        return {
+          'Метрика': metricName,
+          'База': baseValue,
+          'Выбранный сценарий': currentValue,
+          'Отклонение от базы': delta,
+        };
+      });
+
+      const el = document.getElementById('comparisonTable');
+      const columns = Object.keys(rows[0]);
+      let html = '<thead><tr>' + columns.map(col => `<th>${col}</th>`).join('') + '</tr></thead><tbody>';
+      for (const row of rows) {
+        html += '<tr>' + columns.map(col => {
+          const cls = col === 'Отклонение от базы' ? classifyDelta(row[col]) : '';
+          return `<td class="${cls}">${fmt(row[col])}</td>`;
+        }).join('') + '</tr>';
+      }
+      html += '</tbody>';
+      el.innerHTML = html;
+    }
+
+    function findFirstCashflowDifference(baseRows, currentRows) {
+      const limit = Math.min(baseRows.length, currentRows.length);
+      for (let i = 0; i < limit; i += 1) {
+        const base = baseRows[i];
+        const current = currentRows[i];
+        if (
+          base['Поступления чистыми'] !== current['Поступления чистыми'] ||
+          base['Всего расходы'] !== current['Всего расходы'] ||
+          base['Конечный остаток'] !== current['Конечный остаток']
+        ) {
+          return current['Дата'];
+        }
+      }
+      return null;
+    }
+
+    function renderCashflowTableForScenario(scenarioId) {
+      const base = data.scenarios.base;
+      const current = data.scenarios[scenarioId];
+      const baseRows = base.cashflow_table || [];
+      const currentRows = current.cashflow_table || [];
+
+      cashflowTitle.textContent = `Cash-flow на 60 дней — ${current.name}`;
+
+      const firstDiffDate = findFirstCashflowDifference(baseRows, currentRows);
+      if (scenarioId === 'base') {
+        cashflowNote.textContent = 'Показан базовый cash-flow без отклонений от базы.';
+      } else if (firstDiffDate) {
+        cashflowNote.textContent = `Показан выбранный сценарий с дельтами к базе. Первое отличие от базы появляется с даты ${firstDiffDate}.`;
+      } else {
+        cashflowNote.textContent = 'Выбранный сценарий пока совпадает с базой на всём горизонте.';
+      }
+
+      const rows = currentRows.map((row, index) => {
+        const baseRow = baseRows[index] || {};
+        return {
+          'Дата': row['Дата'],
+          'Номер дня': row['Номер дня'],
+          'Поступления чистыми': row['Поступления чистыми'],
+          'Поступления: отклонение от базы': typeof row['Поступления чистыми'] === 'number' && typeof baseRow['Поступления чистыми'] === 'number'
+            ? +(row['Поступления чистыми'] - baseRow['Поступления чистыми']).toFixed(2)
+            : '—',
+          'Всего расходы': row['Всего расходы'],
+          'Расходы: отклонение от базы': typeof row['Всего расходы'] === 'number' && typeof baseRow['Всего расходы'] === 'number'
+            ? +(row['Всего расходы'] - baseRow['Всего расходы']).toFixed(2)
+            : '—',
+          'Конечный остаток': row['Конечный остаток'],
+          'Остаток: отклонение от базы': typeof row['Конечный остаток'] === 'number' && typeof baseRow['Конечный остаток'] === 'number'
+            ? +(row['Конечный остаток'] - baseRow['Конечный остаток']).toFixed(2)
+            : '—',
+        };
+      });
+
+      const el = document.getElementById('cashflowTable');
+      const columns = Object.keys(rows[0] || { 'Нет данных': '' });
+      let html = '<thead><tr>' + columns.map(col => `<th>${col}</th>`).join('') + '</tr></thead><tbody>';
+      for (const row of rows) {
+        html += '<tr>' + columns.map(col => {
+          const isDelta = col.includes('отклонение от базы');
+          const cls = isDelta ? classifyDelta(row[col]) : '';
+          return `<td class="${cls}">${fmt(row[col])}</td>`;
+        }).join('') + '</tr>';
+      }
+      html += '</tbody>';
+      el.innerHTML = html;
+    }
+
+    function renderKpis(kpis) {
+      const important = [
+        'Доход после неподтверждённых',
+        'Валовая прибыль',
+        'EBITDA',
+        'Валовая маржа, %',
+        'Маржа EBITDA, %',
+        'Дата кассового разрыва',
+        'Минимальный необходимый резерв',
+        'Остаток на 60-й день'
+      ];
+      kpiGrid.innerHTML = important.map(key => `
+        <div class="card">
+          <div class="kpi-title">${key}</div>
+          <div class="kpi-value">${fmt(kpis[key])}</div>
+          ${key === 'Дата кассового разрыва' ? `<div class="pill">День разрыва: ${fmt(kpis['День кассового разрыва'] || 'нет')}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function renderBars(countryTable) {
+      const maxAbs = Math.max(...countryTable.map(r => Math.abs(r['EBITDA'])), 1);
+      ebitdaBars.innerHTML = countryTable.map(row => {
+        const value = row['EBITDA'];
+        const width = Math.max(6, Math.round(Math.abs(value) / maxAbs * 100));
+        const color = value >= 0 ? '#0f9d58' : '#d93025';
+        return `
+          <div class="bar-row">
+            <div>${row['Страна']}</div>
+            <div class="bar-track"><div class="bar-fill" style="width:${width}%; background:${color};"></div></div>
+            <div>${fmt(value)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderInsights(kpis, countryTable) {
+      const bestCountry = [...countryTable].sort((a, b) => b['EBITDA'] - a['EBITDA'])[0];
+      const worstCountry = [...countryTable].sort((a, b) => a['Маржа EBITDA, %'] - b['Маржа EBITDA, %'])[0];
+      const items = [
+        `Лучший вклад в EBITDA сейчас даёт страна ${bestCountry['Страна']}.`,
+        `Самая слабая EBITDA-маржа сейчас у страны ${worstCountry['Страна']}.`,
+        `Дата возможного кассового разрыва: ${kpis['Дата кассового разрыва']}.`,
+        `Минимальный необходимый резерв: ${fmt(kpis['Минимальный необходимый резерв'])}.`,
+        `Остаток на 60-й день: ${fmt(kpis['Остаток на 60-й день'])}.`
+      ];
+      insightList.innerHTML = items.map(item => `<li>${item}</li>`).join('');
+    }
+
+    function renderScenario(scenarioId) {
+      const payload = data.scenarios[scenarioId];
+      scenarioDescription.textContent = payload.description;
+      renderKpis(payload.kpis);
+      renderBars(payload.country_table);
+      renderInsights(payload.kpis, payload.country_table);
+      renderTable('countryTable', payload.country_table);
+      renderCashflowTableForScenario(scenarioId);
+      renderComparisonTableForScenario(scenarioId);
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(x => x.classList.remove('active'));
+        document.querySelectorAll('.section').forEach(x => x.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.dataset.tab + 'Section').classList.add('active');
+      });
+    });
+
+    scenarioSelect.addEventListener('change', (e) => renderScenario(e.target.value));
+
+    if (scenarioEntries.length > 0) {
+      scenarioSelect.value = scenarioEntries[0][0];
+      renderScenario(scenarioEntries[0][0]);
+    }
+  </script>
+</body>
+</html>
+
